@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>True / False / Not stated — пошаговый разбор</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#ffffff; --ink:#1c2733; --muted:#5b6b7c; --line:#dfe5ec;
+    --blue:#1f4e9c; --blue-soft:#eaf1fb;
+    --true:#2e7d32; --true-soft:#e6f4e7;
+    --false:#c62828; --false-soft:#fdeaea;
+    --ns:#a5650a;     --ns-soft:#fdf3e0;
+    --mark:#fff2b8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;}
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 60px}
+  header h1{font-size:25px;margin:0 0 6px;letter-spacing:-.2px}
+  header p{margin:0;color:var(--muted);font-size:14.5px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:16px;
+         box-shadow:0 1px 2px rgba(20,40,70,.04)}
+  h2{font-size:17px;margin:0 0 10px;letter-spacing:-.1px}
+  h2 .num{display:inline-block;background:var(--blue);color:#fff;border-radius:8px;font-size:13px;
+          padding:1px 8px;margin-right:9px;vertical-align:2px}
+  /* ---------- алгоритм ---------- */
+  .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .step{border:1px solid var(--line);border-radius:11px;padding:11px 12px;background:#fbfcfe;cursor:default}
+  .step .k{font-size:11.5px;font-weight:700;color:var(--blue);letter-spacing:.06em;text-transform:uppercase}
+  .step .t{font-weight:700;font-size:14px;margin:3px 0 4px}
+  .step .d{font-size:13px;color:var(--muted);line-height:1.45}
+  .legend{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+  .lg{border-radius:11px;padding:11px 12px;font-size:13.5px}
+  .lg b{display:block;margin-bottom:3px;font-size:14px}
+  .lg.t{background:var(--true-soft);border:1px solid #bfe0c1}
+  .lg.f{background:var(--false-soft);border:1px solid #f2c3c3}
+  .lg.n{background:var(--ns-soft);border:1px solid #eed6a6}
+  /* ---------- табы ---------- */
+  .tabs{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:#fff;border-radius:11px 11px 0 0;padding:9px 15px;cursor:pointer;
+       font:600 14.5px/1 inherit;color:var(--muted);border-bottom:none}
+  .tab.on{background:var(--card);color:var(--blue);box-shadow:inset 0 3px 0 var(--blue)}
+  .board{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:start}
+  /* ---------- текст ---------- */
+  .textbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;
+           max-height:78vh;overflow:auto}
+  .textbox h3{margin:0 0 2px;font-size:17px}
+  .textbox .ru{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .para{font-size:15px;line-height:1.68;margin:0 0 12px}
+  .para .sn{color:#9aa8b8;font-size:12px;font-weight:700;margin-right:5px}
+  .q{background:#fff;border-radius:3px;transition:background .25s, box-shadow .25s, opacity .25s}
+  .q.lit{background:var(--mark);box-shadow:0 0 0 2px #f2df8a}
+  .q.dim{opacity:.55}
+  /* ---------- утверждения ---------- */
+  .stmts{display:flex;flex-direction:column;gap:12px}
+  .sc{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:13px 14px}
+  .sc.active{border-color:#b9cbe6;box-shadow:0 0 0 3px var(--blue-soft)}
+  .sc .head{display:flex;gap:9px;align-items:flex-start}
+  .sc .no{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:var(--blue-soft);color:var(--blue);
+          font:700 13px/26px inherit;text-align:center}
+  .sc .stmt{font-size:14.6px;line-height:1.5}
+  .sc .stmt b{background:linear-gradient(transparent 62%, #ffe98a 62%);padding:0 1px}
+  .opts{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
+  .opt{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 11px;cursor:pointer;
+       font:600 13.5px/1 inherit;color:var(--ink);display:flex;align-items:center;gap:6px}
+  .opt:hover{border-color:#b9cbe6;background:#f7faff}
+  .opt .d{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:12px;color:#fff}
+  .opt.t .d{background:var(--true)} .opt.f .d{background:var(--false)} .opt.n .d{background:var(--ns)}
+  .opt.right{border-color:var(--true);background:var(--true-soft)}
+  .opt.wrong{border-color:var(--false);background:var(--false-soft)}
+  .opt[disabled]{cursor:default;opacity:.95}
+  .acts{margin-top:9px}
+  .verdict{margin-top:9px;font-size:13.5px;display:none}
+  .verdict.show{display:block}
+  .verdict .tag{display:inline-block;border-radius:7px;padding:1px 8px;font-weight:700;font-size:12.5px;margin-right:6px}
+  .tag.t{background:var(--true-soft);color:var(--true)}
+  .tag.f{background:var(--false-soft);color:var(--false)}
+  .tag.n{background:var(--ns-soft);color:var(--ns)}
+  .btn{border:1px solid #c9d6e8;background:#fff;color:var(--blue);border-radius:9px;padding:6px 12px;
+       cursor:pointer;font:600 13px/1 inherit}
+  .btn:hover{background:var(--blue-soft)}
+  .btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+  .btn.primary:hover{filter:brightness(1.06)}
+  .btn.ghost{color:var(--muted)}
+  .walk{margin-top:11px;border-top:1px dashed var(--line);padding-top:0;display:none}
+  .walk.show{display:block}
+  .wstep{display:none;padding:9px 0 2px;font-size:13.8px;line-height:1.5}
+  .wstep.show{display:block;animation:fade .22s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+  .wstep .k{font-size:11.5px;font-weight:700;color:var(--blue);letter-spacing:.05em;text-transform:uppercase}
+  .wstep .cite{margin-top:6px;background:#fbfaf3;border-left:3px solid #e8d27a;border-radius:0 8px 8px 0;
+               padding:7px 10px;font-size:13.3px;color:#4a4131}
+  .wstep .warn{margin-top:6px;background:#fdf6ee;border-left:3px solid #e2b071;border-radius:0 8px 8px 0;
+               padding:7px 10px;font-size:13.2px;color:#6b4a1c}
+  .wnav{display:flex;gap:8px;align-items:center;padding:8px 0 2px;border-top:1px dashed var(--line);margin-top:9px}
+  .wnav .cnt{font-size:12.5px;color:var(--muted);margin-left:auto}
+  /* ---------- итоги ---------- */
+  .scorebar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:14px;
+            background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px 16px}
+  .scorebar .big{font-size:20px;font-weight:800}
+  .scorebar .lbl{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .bar{flex:1;height:9px;background:#e9eef5;border-radius:99px;overflow:hidden;min-width:160px}
+  .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2e7d32,#63a869);transition:width .3s}
+  .foot{color:var(--muted);font-size:12.5px;margin-top:16px}
+  .printonly{display:none}
+  @media print{
+    body{background:#fff}
+    .wrap{max-width:none;padding:0}
+    .tabs,.scorebar,.acts,.wnav,.btn{display:none!important}
+    .board,.tabs,.foot{display:none!important}
+    .printonly{display:block!important}
+    .printonly .ptext{column-count:1}
+    .printonly h3{margin:14px 0 2px;font-size:15pt}
+    .printonly .pru{color:#555;font-size:9pt;margin-bottom:6px}
+    .printonly .pblk{break-before:page}
+    .printonly .pstmt{margin:6px 0;font-size:10pt}
+    .printonly .pans{font-weight:700}
+    .textbox{max-height:none;overflow:visible;border:none;padding:0}
+    .board{gap:10mm}
+    .sc{break-inside:avoid;box-shadow:none}
+    .walk{display:block!important}
+    .wstep{display:block!important}
+    .q{background:transparent}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+  @media (max-width:1000px){
+    .board{grid-template-columns:1fr}
+    .steps{grid-template-columns:1fr 1fr}
+    .legend{grid-template-columns:1fr}
+    .textbox{max-height:none}
+  }
+  @media (max-width:620px){
+    .steps{grid-template-columns:1fr}
+    .wrap{padding:14px 12px 40px}
+    header h1{font-size:20px}
+    .sc .stmt{font-size:14px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>True / False / Not stated — разбор по шагам</h1>
+  <p>Задания 13–19 (чтение). Как рассуждать вслух на уроке: якорь → место в тексте → цитата → сравнение → цифра.
+     Три текста, 21 утверждение, официальные ключи: <b>3132123</b>, <b>3212113</b>, <b>2322113</b>.</p>
+</header>
+
+<!-- ================= АЛГОРИТМ ================= -->
+<section class="panel">
+  <h2><span class="num">1</span>Алгоритм: пять шагов на каждое утверждение</h2>
+  <div class="steps">
+    <div class="step"><div class="k">Шаг 1</div><div class="t">Якорь</div>
+      <div class="d">Подчёркиваем в утверждении то, что нельзя перефразировать: имя, дату, число и слова-маркеры —
+        <i>only, all, never, the first, favourite, free</i>.</div></div>
+    <div class="step"><div class="k">Шаг 2</div><div class="t">Поиск</div>
+      <div class="d">Ищем в тексте не те же слова, а <b>синонимы</b>: <i>named after → born into a family…</i>,
+        <i>taken good care of → food, passport, warm and dry</i>.</div></div>
+    <div class="step"><div class="k">Шаг 3</div><div class="t">Цитата</div>
+      <div class="d">Читаем 1–2 предложения <b>вокруг</b> найденного места. Одно слово вне контекста почти всегда врёт.</div></div>
+    <div class="step"><div class="k">Шаг 4</div><div class="t">Сравнение</div>
+      <div class="d">Смысл совпал → True. Текст говорит <b>обратное</b> → False. Тема есть, а этого факта нет → Not stated.</div></div>
+    <div class="step"><div class="k">Шаг 5</div><div class="t">Проверка</div>
+      <div class="d">Проверяем ловушку: подмена слова (basement/attic, masterpiece/favourite), другой субъект, преувеличение.</div></div>
+  </div>
+
+  <div class="legend">
+    <div class="lg t"><b>1 — True</b>В тексте есть прямое подтверждение: тот же факт, тот же субъект, то же время.</div>
+    <div class="lg f"><b>2 — False</b>В тексте сказано <b>противоположное</b>: другое место, другой субъект, отрицание.</div>
+    <div class="lg n"><b>3 — Not stated</b>Тема в тексте есть, но именно этого факта нет — ни «да», ни «нет» доказать нельзя.</div>
+  </div>
+</section>
+
+<!-- ================= ТАБЫ ================= -->
+<div class="tabs" id="tabs"></div>
+
+<div class="scorebar" id="scorebar">
+  <div><div class="lbl">Разобрано</div><div class="big"><span id="answered">0</span> / <span id="total">7</span></div></div>
+  <div><div class="lbl">Верно</div><div class="big" style="color:var(--true)"><span id="correct">0</span></div></div>
+  <div class="bar"><i id="barfill"></i></div>
+  <button class="btn" id="btnAll">Показать все ответы</button>
+  <button class="btn ghost" id="btnReset">Сбросить</button>
+</div>
+
+<div class="board">
+  <section class="textbox" id="textbox"></section>
+  <section class="stmts" id="stmts"></section>
+</div>
+
+<div id="printall" class="printonly"></div>
+
+<p class="foot">Подсказка для урока: сначала ученик читает утверждение и <b>сам</b> называет якорь, потом ищет место в тексте,
+зачитывает цитату вслух и только после этого выбирает цифру. Клик по утверждению подсвечивает нужный кусок текста.</p>
+
+</div>
+
+<script>
+const DATA = [
+{
+  id:"t1", title:"Hermitage cats", ru:"Кошки Эрмитажа · ключ 3132123",
+  paras:[
+   'Hermitage cats have been officially kept in the Winter Palace in St. Petersburg, Russia, since its foundation. The cats prevented intensive breeding of rats and mice in the State Hermitage Museum. <span class="q" data-q="a1">The director of the Hermitage, Mikhail Piotrovsky, said, “Cats have become a very important part of our Hermitage lives and a significant part of Hermitage Legends.”</span>',
+   'It is believed that the history of the Hermitage cats started with a cat that was brought from Holland by Peter the Great. In the XVIII century there were lots of rats in the Old Winter Palace. The history of cats continued due to Empress Elizaveta Petrovna. Visiting Kazan, she noticed that there were no rats and mice in the city because of the large number of cats. The Empress ordered to bring some Kazan cats to St Petersburg, to the old Winter Palace. The cats had done their job, and almost all the rats disappeared from the palace. After the construction of the Winter Palace, the cats settled down in the new building too. <span class="q" data-q="a2">The founder of the Hermitage, Empress Catherine II, gave the cats the status of ‘gallery guards’.</span>',
+   'Cats in the Hermitage existed for a long time, during the war with Napoleon, and after the revolution, under the Soviet regime. <span class="q" data-q="a3">In 1941, when the Great Patriotic War began, the works of art were evacuated to the Urals, to Sverdlovsk.</span>',
+   'After the war, two cars brought new cats to the Hermitage. The rats, that had invaded the building during the war, stepped back. However, in the 1960s it was decided that the cats were not needed any more. Employees of the museum caught the cats and took them away. But, soon after, rats invaded the building. Since then, the museum has never got rid of its cats.',
+   'Today, about seventy cats live in the Hermitage to protect it from mice and rats. <span class="q" data-q="a5a">Each cat has its own passport and a veterinary card.</span> <span class="q" data-q="a4">They live comfortably in the basement.</span> <span class="q" data-q="a5b">The place where they live is always warm and dry, and all the rooms of the basement are equipped with small holes, to let the cats move freely inside and outside the building.</span>',
+   '<span class="q" data-q="a5c">The Hermitage employees regularly buy food for the cats. They try to make their meals healthy and diverse. Each cat has its own bowl, tray and basket to sleep.</span> <span class="q" data-q="a6">In summer, the cats are more often outside on the lawns and courtyards than in their basement.</span>',
+   '<span class="q" data-q="a7">To control the number of cats in the Hermitage, employees sometimes give away their cats to residents of the city. The new owner has to present their passport and leave their contact details. The adopted animals are accompanied by a certificate from the Hermitage.</span>'
+  ],
+  statements:[
+   {n:1, ans:3,
+    stmt:'According to its director, the Hermitage is the <b>only</b> museum in Russia where cats are kept officially.',
+    anchor:'only museum in Russia',
+    search:'Параграф 1. Ищем слова директора и любое сравнение с другими музеями России.',
+    cite:'“Cats have become a very important part of our Hermitage lives and a significant part of Hermitage Legends.”',
+    compare:'Слова директора в тексте есть — но он говорит о <i>важности</i> котов. Слов «единственный», «только в Эрмитаже», «в других музеях» в тексте нет.',
+    result:'Тема упомянута, факта об уникальности нет → <b>Not stated (3)</b>.',
+    trap:'Ловушка «важное ≠ единственное»: знакомые слова на месте, а нужного утверждения — нет.',
+    q:['a1']},
+   {n:2, ans:1,
+    stmt:'During the reign of Empress Catherine II the cats received the <b>official</b> status.',
+    anchor:'Catherine II + official status',
+    search:'Параграф 2, ищем имя Екатерины II. Синонимы статуса: <i>status, gallery guards</i>.',
+    cite:'The founder of the Hermitage, Empress Catherine II, gave the cats the status of ‘gallery guards’.',
+    compare:'Субъект тот же (Catherine II), факт тот же: она дала котам статус. Это и есть официальный статус.',
+    result:'Прямое подтверждение → <b>True (1)</b>.',
+    trap:'Здесь ловушки нет: перефразировано только слово «official» → «status of gallery guards».',
+    q:['a2']},
+   {n:3, ans:3,
+    stmt:'During the Great Patriotic War the Hermitage <b>cats</b> were taken to Sverdlovsk to guard the works of art.',
+    anchor:'Great Patriotic War + cats + Sverdlovsk',
+    search:'Параграф 3, ищем 1941 год и Свердловск. Ключевой вопрос: <i>кого</i> увезли?',
+    cite:'In 1941, when the Great Patriotic War began, the works of art were evacuated to the Urals, to Sverdlovsk.',
+    compare:'В Свердловск увезли <b>произведения искусства</b>, а не котов. Что было с котами в войну — в тексте не сказано ни слова. И «охранять картины» они туда не ездили.',
+    result:'Про котов — ни подтверждения, ни опровержения → <b>Not stated (3)</b>.',
+    trap:'Ловушка «другой субъект»: знакомые слова (война, Свердловск) стоят рядом, но относятся к другому объекту.',
+    q:['a3']},
+   {n:4, ans:2,
+    stmt:'Nowadays <b>all</b> the cats are settled in the <b>attic</b> of the Hermitage.',
+    anchor:'nowadays + all + attic',
+    search:'Параграф 5, ищем, где коты живут сегодня.',
+    cite:'They live comfortably in the basement. … In summer, the cats are more often outside on the lawns and courtyards than in their basement.',
+    compare:'В тексте — <b>basement</b> (подвал), в утверждении — <b>attic</b> (чердак). Плюс летом коты вообще на улице, значит «all» тоже неверно.',
+    result:'Текст говорит противоположное → <b>False (2)</b>.',
+    trap:'Ловушка «подмена слова»: attic и basement — оба «части здания», но разные.',
+    q:['a4','a6']},
+   {n:5, ans:1,
+    stmt:'The Hermitage cats are <b>taken good care of</b>.',
+    anchor:'taken good care of (заботятся)',
+    search:'Параграфы 5–6. Ищем любые бытовые детали: еда, здоровье, условия.',
+    cite:'Each cat has its own passport and a veterinary card. … always warm and dry … employees regularly buy food … meals healthy and diverse … own bowl, tray and basket to sleep.',
+    compare:'Четыре независимых доказательства заботы. Обобщение «заботятся» опирается на весь набор деталей.',
+    result:'Обобщение подтверждено деталями → <b>True (1)</b>.',
+    trap:'Такие утверждения проверяются не одним словом, а суммой деталей — учим собирать доказательства.',
+    q:['a5a','a5b','a5c']},
+   {n:6, ans:2,
+    stmt:'The cats are <b>not allowed</b> to leave the building of the museum.',
+    anchor:'not allowed + leave the building',
+    search:'Параграф 5 — про дырки в стенах, и параграф 6 — про лето.',
+    cite:'… all the rooms of the basement are equipped with small holes, to let the cats move freely inside and outside the building. … In summer, the cats are more often outside on the lawns and courtyards…',
+    compare:'Текст прямо говорит обратное: коты выходят наружу свободно, летом вообще живут во дворе.',
+    result:'Прямое противоречие → <b>False (2)</b>.',
+    trap:'Ловушка «отрицание в утверждении»: <i>not allowed</i> легко проскочить и ответить True.',
+    q:['a6','a5b']},
+   {n:7, ans:3,
+    stmt:'The new owner of a Hermitage cat can visit the museum <b>free of charge</b>.',
+    anchor:'new owner + free of charge',
+    search:'Параграф 7, ищем слова про нового хозяина и про билеты.',
+    cite:'The new owner has to present their passport and leave their contact details. The adopted animals are accompanied by a certificate from the Hermitage.',
+    compare:'Перечислены документы и справка — про бесплатное посещение музея нет ни слова. Логически «может быть» — но экзамен спрашивает только текст.',
+    result:'Факта в тексте нет → <b>Not stated (3)</b>.',
+    trap:'Ловушка «додумывание»: кажется логичным, но опоры в тексте нет.',
+    q:['a7']}
+  ]
+},
+{
+  id:"t2", title:"Sir Christopher Wren", ru:"Сэр Кристофер Рен · ключ 3212113",
+  paras:[
+   'Sir Christopher Wren was a designer, astronomer, geometer, and one of the greatest English architects of his time.',
+   '<span class="q" data-q="b1">Christopher Wren was born into a rich family in 1632. He was a weak and sickly child and was taught at home by private tutors and his father.</span> Wren’s schooling is a mystery: there are no documents about whether he attended school or not. <span class="q" data-q="b2">However, there is a written evidence that he entered Oxford University in 1650 to study science and mathematics.</span> On graduating from university, Wren was appointed Professor of Astronomy at Gresham College, London. He was required to give weekly lectures in both Latin and English to all who wished to attend; admission was free. His lectures and the following discussions led to establishing the Royal Society, England’s first scientific organization.',
+   '<span class="q" data-q="b3">Later, Christopher Wren taught at Oxford University. His scientific work included astronomy, optics, mechanics, medicine and meteorology.</span> He invented and improved lots of things. He experimented with submarine design, road paving, and design of telescopes. It was also around these times that his attention turned to architecture.',
+   '<span class="q" data-q="b4">In Wren’s time, the profession of an architect did not exist.</span> In the past, buildings had been constructed to the requirements of the patron and the suggestions of building professionals, such as master carpenters or master bricklayers. Since the early years of the 17th century, it was not unusual for the well-educated gentleman to take up architecture as a hobby. Wren designed 51 London churches, including St Paul’s Cathedral, and several buildings after the Great Fire in 1666. Each church was different, though all were classical in style. <span class="q" data-q="b5">He insisted on the finest materials, and only skillful workers were hired for the job.</span>',
+   '<span class="q" data-q="b7">Actually, St Paul’s Cathedral is still Wren\u0027s masterpiece.</span> The architectural style of St Paul’s Cathedral is a beautiful mix of the Medieval, Classical, and Baroque. The inside of St Paul’s Cathedral is gorgeous. The foundation stone of the Cathedral was laid in 1675 when Wren was 43 years old, and <span class="q" data-q="b6">the last stone was put in place by his son, 35 years later.</span>',
+   'Nowadays, St Paul’s Cathedral is the largest working Protestant church in England. Services are held regularly. Important events at the Cathedral have included the funerals of Lord Nelson and Sir Winston Churchill, Jubilee celebrations of Queen Victoria, peace services marking the end of the First and the Second World Wars and, most recently, the thanksgiving services for both the Golden Jubilee and 80th birthday of Her Majesty the Queen.',
+   'Wren died on 25th February 1723. His gravestone in St Paul’s Cathedral features a Latin inscription which translates as: <i>‘If you seek his memorial, look about you’.</i>'
+  ],
+  statements:[
+   {n:1, ans:3,
+    stmt:'Christopher Wren was <b>named after</b> his father.',
+    anchor:'named after his father',
+    search:'Параграф 2, ищем начало биографии: рождение, семья, имя.',
+    cite:'Christopher Wren was born into a rich family in 1632. … was taught at home by private tutors and his father.',
+    compare:'Отец упомянут — но только как учитель. Про имя (в честь кого назвали) в тексте нет ни слова. Само имя Christopher — не доказательство: в тексте об этом не говорится.',
+    result:'Факта нет → <b>Not stated (3)</b>.',
+    trap:'Ловушка «слово рядом»: father есть, а факта «назван в честь отца» — нет.',
+    q:['b1']},
+   {n:2, ans:2,
+    stmt:'There is <b>no proof</b> that Christopher Wren studied at Oxford University.',
+    anchor:'no proof + Oxford',
+    search:'Параграф 2: два соседних предложения — про школу и про университет. Их нельзя путать.',
+    cite:'Wren’s schooling is a mystery: there are no documents about whether he attended school or not. <b>However</b>, there is a written evidence that he entered Oxford University in 1650 to study science and mathematics.',
+    compare:'Неизвестно — про <b>школу</b>. А про Оксфорд доказательство как раз есть: «written evidence». Слово <i>However</i> переворачивает смысл.',
+    result:'Утверждение противоречит тексту → <b>False (2)</b>.',
+    trap:'Ловушка «два соседних факта»: mystery относится к школе, а не к университету.',
+    q:['b2']},
+   {n:3, ans:1,
+    stmt:'Christopher Wren’s scientific interests were in <b>different spheres</b>.',
+    anchor:'different spheres',
+    search:'Параграф 3: перечисление наук.',
+    cite:'His scientific work included astronomy, optics, mechanics, medicine and meteorology.',
+    compare:'Пять разных областей — это и есть «разные сферы».',
+    result:'Подтверждено перечислением → <b>True (1)</b>.',
+    trap:'Обобщение «different spheres» = список конкретных наук. Учим видеть обобщение за перечислением.',
+    q:['b3']},
+   {n:4, ans:2,
+    stmt:'The profession of an architect was <b>very popular</b> in the 17th century.',
+    anchor:'profession + popular + 17th century',
+    search:'Параграф 4, начало: ищем слово profession.',
+    cite:'In Wren’s time, the profession of an architect did not exist.',
+    compare:'Текст говорит: профессии <b>не существовало</b>. Утверждение «была очень популярна» — противоположное.',
+    result:'Прямое противоречие → <b>False (2)</b>.',
+    trap:'Ловушка «логичный вывод»: рядом сказано, что джентльмены занимались архитектурой как хобби — но это не профессия и не популярность профессии.',
+    q:['b4']},
+   {n:5, ans:1,
+    stmt:'Christopher Wren was <b>demanding</b> when choosing materials and builders.',
+    anchor:'demanding + materials + builders',
+    search:'Параграф 4, конец: слова про материалы и рабочих.',
+    cite:'He insisted on the finest materials, and only skillful workers were hired for the job.',
+    compare:'«insisted on the finest» = требовал лучшего; «only skillful workers» = отбирал исполнителей. Это и есть demanding.',
+    result:'Синонимичное подтверждение → <b>True (1)</b>.',
+    trap:'Ловушка «синоним»: demanding в тексте не написано — надо узнать его в «insisted on the finest».',
+    q:['b5']},
+   {n:6, ans:1,
+    stmt:'Christopher Wren’s <b>son completed</b> the construction of St Paul’s Cathedral.',
+    anchor:'son + completed',
+    search:'Параграф 5, конец: даты и последний камень.',
+    cite:'The foundation stone … laid in 1675 … and the last stone was put in place by his son, 35 years later.',
+    compare:'Последний камень = завершение стройки. Кто положил — сын.',
+    result:'Подтверждено → <b>True (1)</b>.',
+    trap:'Обрати внимание: «35 years later» относится к завершению, а не к смерти Рена — это следующий абзац.',
+    q:['b6']},
+   {n:7, ans:3,
+    stmt:'St Paul’s Cathedral was Sir Christopher Wren’s <b>favourite</b> project.',
+    anchor:'favourite project',
+    search:'Параграф 5, первое слово абзаца.',
+    cite:'Actually, St Paul’s Cathedral is still Wren’s masterpiece.',
+    compare:'<b>Masterpiece</b> (лучшая работа) ≠ <b>favourite</b> (любимый проект). Любимый — это про чувства, в тексте о них ничего нет.',
+    result:'Смысл не тот, что в утверждении → <b>Not stated (3)</b>.',
+    trap:'Самая коварная ловушка: почти синонимы. Masterpiece говорит о качестве, favourite — о личном предпочтении.',
+    q:['b7']}
+  ]
+},
+{
+  id:"t3", title:"‘The 1900 House’", ru:"«Дом 1900 года» · ключ 2322113",
+  paras:[
+   '<span class="q" data-q="c1">‘The 1900 House’ was a reality television programme in Britain. It took people back a hundred years to the time of Queen Victoria, when there were no computers, mobile phones or the Internet. The idea of the show was to give people an experience of living in the past.</span>',
+   'A modern family, the Bowler family, spent three months living like people at the beginning of the 20th century. There were the parents (Paul and Joyce) and their four children (three daughters and a son). The cameras recorded them every day. <span class="q" data-q="c2">The house didn’t have a telephone, a fridge, a TV set or even central heating.</span> The Bowlers wore clothes from 1900 and ate the food that existed in England at that time. There wasn’t much to choose from. The main dishes on the table were meat and fish, and the day usually started with a cup of tea and porridge.',
+   'The father of the family, Paul Bowler, still went to work but in an old-fashioned uniform. <span class="q" data-q="c3">He couldn’t read newspapers or use a computer.</span> The mother, Joyce, became a housewife and stayed home. She did all the cleaning, washing and cooking. <span class="q" data-q="c4">The children still went to school, but they changed their clothes on the way to and from school so their classmates wouldn’t know anything about this unusual project.</span>',
+   'The Bowlers noticed that life at the beginning of the century was much slower. It was rather hard for them to get used to the new speed. For example, it took 28 minutes to boil water and make a cup of tea. And can you imagine cleaning the house without a vacuum cleaner or washing clothes without a washing machine? There wasn’t any toothpaste or modern shampoo. Without central heating nobody thought about a warm bath or a shower in the morning. Toothbrushes were made of pig and horse hair. Toothpaste was expensive so most people cleaned their teeth using salt or soda. The children thought it was horrible.',
+   '11-year-old Hilary said, “The most difficult thing was finding entertainment. We couldn’t go to the cinema or to a café. <span class="q" data-q="c5">It was a new experience to be with the family for half a day or more.</span> It was new and hard to be nice to each other all the time. But I really think we all became closer.”',
+   '17-year-old Kathryn remembered that she couldn’t wear any make-up. She had to wear a corset every day and had only three sets of clothes: one to wear every day, the second – to wear while cleaning, and the third was for special events, like celebrations.',
+   'When the show was over the Bowlers were asked: what did you miss most from the modern world? The father said it was a hot shower. The mother had longed to have a quick cup of tea. The daughters said it was the music, the hot water, shampoo and “normal sounds like the washing machine” that they missed. <span class="q" data-q="c6">For the son it was pizza and the computer.</span>',
+   '<span class="q" data-q="c7">It’s interesting that the family was allowed to keep anything they wanted after the project. Joyce took her corset and each of the children took something from the house to remind them of their experience.</span>'
+  ],
+  statements:[
+   {n:1, ans:2,
+    stmt:'‘The 1900 House’ is a TV programme <b>about Queen Victoria’s life</b>.',
+    anchor:'about Queen Victoria’s life',
+    search:'Параграф 1: что именно рассказывает передача? Ищем слова о содержании шоу.',
+    cite:'It took people back a hundred years to the time of Queen Victoria… The idea of the show was to give people an experience of living in the past.',
+    compare:'Программа о том, как <b>современная семья</b> живёт как в 1900 году. «Время королевы Виктории» — это эпоха, а не биография королевы. О самой Виктории в передаче речи нет.',
+    result:'Смысл утверждения не тот → <b>False (2)</b>.',
+    trap:'Ловушка «эпоха = человек»: имя королевы в тексте есть, но передача не о её жизни.',
+    q:['c1']},
+   {n:2, ans:3,
+    stmt:'There were <b>only two rooms and a kitchen</b> in the house.',
+    anchor:'only two rooms and a kitchen',
+    search:'Параграф 2: как описан дом? Ищем любые упоминания комнат.',
+    cite:'The house didn’t have a telephone, a fridge, a TV set or even central heating.',
+    compare:'Перечислено, чего в доме <b>не было</b>, но ни слова о количестве комнат и о кухне. Числа «two» в тексте нет вообще.',
+    result:'Факта в тексте нет → <b>Not stated (3)</b>.',
+    trap:'Ловушка «само собой разумеется»: комнаты в доме, конечно, были, но экзамен спрашивает только текст.',
+    q:['c2']},
+   {n:3, ans:2,
+    stmt:'During the project Mr Bowler learnt the news <b>from the newspapers</b>.',
+    anchor:'learnt the news + newspapers',
+    search:'Параграф 3, предложение про отца.',
+    cite:'He couldn’t read newspapers or use a computer.',
+    compare:'Текст говорит прямо противоположное: газеты читать он <b>не мог</b>.',
+    result:'Прямое противоречие → <b>False (2)</b>.',
+    trap:'Ловушка «отрицание»: модальный глагол <i>couldn’t</i> в тексте против утвердительного утверждения.',
+    q:['c3']},
+   {n:4, ans:2,
+    stmt:'The children had to <b>miss their school classes</b> because of the project.',
+    anchor:'miss school classes',
+    search:'Параграф 3, конец: что было со школой.',
+    cite:'The children still went to school, but they changed their clothes on the way to and from school…',
+    compare:'Дети <b>продолжали ходить в школу</b> (<i>still went to school</i>). Они только переодевались по дороге, чтобы одноклассники не узнали о проекте.',
+    result:'Текст говорит обратное → <b>False (2)</b>.',
+    trap:'Ловушка «переодевались = пропускали»: следствие придумано нами, в тексте его нет.',
+    q:['c4']},
+   {n:5, ans:1,
+    stmt:'Because of the project Hilary had to <b>spend more time with her family</b>.',
+    anchor:'more time with family',
+    search:'Параграф 5: прямая речь Хилари.',
+    cite:'It was a new experience to be with the family for half a day or more.',
+    compare:'«Полдня и больше с семьёй» — это и есть больше времени вместе. Дальше она добавляет: «we all became closer».',
+    result:'Подтверждено словами Хилари → <b>True (1)</b>.',
+    trap:'Сравнение спрятано в «half a day or more» — переводим в смысл: это много.',
+    q:['c5']},
+   {n:6, ans:1,
+    stmt:'During the project it was <b>difficult for the Bowler’s boy</b> to live without his computer.',
+    anchor:'difficult + boy + computer',
+    search:'Параграф 7: кого что больше всего не хватало после шоу.',
+    cite:'When the show was over the Bowlers were asked: what did you miss most from the modern world? … For the son it was pizza and the computer.',
+    compare:'Сын назвал компьютер среди того, чего ему <b>больше всего не хватало</b>. Значит без компьютера ему было тяжело.',
+    result:'Смысл подтверждён («missed most») → <b>True (1)</b>.',
+    trap:'Здесь допустимое обобщение: «скучал → было трудно». Не путать с домыслом — опора в тексте есть.',
+    q:['c6']},
+   {n:7, ans:3,
+    stmt:'After the project the family <b>bought a new house</b>.',
+    anchor:'bought a new house',
+    search:'Последний абзац: что было после проекта.',
+    cite:'The family was allowed to keep anything they wanted after the project. Joyce took her corset and each of the children took something from the house…',
+    compare:'Сказано только, что можно было <b>оставить себе вещи из дома</b>. Про покупку нового дома — ни слова.',
+    result:'Факта нет → <b>Not stated (3)</b>.',
+    trap:'Ловушка «дом упомянут»: слово house в тексте есть, но речь о сувенирах, а не о покупке.',
+    q:['c7']}
+  ]
+  }
+];
+
+const LABEL = {1:'True', 2:'False', 3:'Not stated'};
+const CLS   = {1:'t', 2:'f', 3:'n'};
+let cur = 0;
+let state = {};
+
+DATA.forEach(t => t.statements.forEach(s => { state[t.id + '-' + s.n] = {chosen:null, step:0, open:false}; }));
+
+const $ = s => document.querySelector(s);
+const tabsEl = $('#tabs'), textEl = $('#textbox'), stmtsEl = $('#stmts');
+
+function renderTabs(){
+  tabsEl.innerHTML = '';
+  DATA.forEach((t,i)=>{
+    const b = document.createElement('button');
+    b.className = 'tab' + (i===cur?' on':'');
+    b.innerHTML = `Текст ${i+1}. ${t.title} <span style="opacity:.6;font-weight:400">· ${t.statements.length} утверждений</span>`;
+    b.onclick = ()=>{ cur=i; renderAll(); };
+    tabsEl.appendChild(b);
+  });
+}
+
+function renderText(){
+  const t = DATA[cur];
+  textEl.scrollTop = 0;
+  textEl.innerHTML = `<h3>${t.title}</h3><div class="ru">${t.ru}</div>` +
+    t.paras.map((p,i)=>`<p class="para"><span class="sn">${i+1}</span>${p}</p>`).join('');
+}
+
+function renderStmts(){
+  const t = DATA[cur];
+  stmtsEl.innerHTML = '';
+  t.statements.forEach(s=>{
+    const key = t.id + '-' + s.n;
+    const st = state[key];
+    const card = document.createElement('div');
+    card.className = 'sc' + (st.open ? ' active' : '');
+    card.id = 'card-' + key;
+    card.innerHTML = `
+      <div class="head"><div class="no">${s.n}</div><div class="stmt">${s.stmt}</div></div>
+      <div class="opts">
+        <button class="opt t" data-v="1"><span class="d">1</span>True</button>
+        <button class="opt f" data-v="2"><span class="d">2</span>False</button>
+        <button class="opt n" data-v="3"><span class="d">3</span>Not stated</button>
+      </div>
+      <div class="acts"><button class="btn" data-act="walk">Разбор по шагам</button></div>
+      <div class="verdict" id="v-${key}"></div>
+      <div class="walk" id="w-${key}">
+        ${stepHtml(s,0)}
+        ${stepHtml(s,1)}
+        ${stepHtml(s,2)}
+        ${stepHtml(s,3)}
+        <div class="wnav">
+          <button class="btn primary" data-act="next">Дальше →</button>
+          <button class="btn ghost" data-act="close">Свернуть</button>
+          <span class="cnt" id="c-${key}"></span>
+        </div>
+      </div>`;
+    // клик по варианту
+    card.querySelectorAll('.opt').forEach(o=>{
+      o.onclick = ()=> choose(key, +o.dataset.v, s);
+    });
+    card.querySelector('[data-act="walk"]').onclick = e => { e.stopPropagation(); openWalk(key, false); focusQuote(s); };
+    card.querySelector('[data-act="next"]').onclick = e => { e.stopPropagation(); nextStep(key, s); };
+    card.querySelector('[data-act="close"]').onclick = e => { e.stopPropagation(); closeWalk(key); };
+    card.querySelector('.stmt').onclick = ()=> focusQuote(s);
+    stmtsEl.appendChild(card);
+  });
+  refreshStmtView();
+}
+
+function stepHtml(s, i){
+  const blocks = [
+    {k:'Шаг 1 · якорь', body:`В утверждении ищем то, что нельзя перефразировать: <b>${s.anchor}</b>.`},
+    {k:'Шаг 2 · где искать', body:s.search},
+    {k:'Шаг 3 · что говорит текст', body:s.compare, cite:s.cite},
+    {k:'Шаг 4 · вывод', body:s.result, warn:'⚠ ' + s.trap}
+  ];
+  const b = blocks[i];
+  return `<div class="wstep" data-step="${i}">
+      <div class="k">${b.k}</div>
+      <div>${b.body}</div>
+      ${b.cite ? `<div class="cite">«${b.cite}»</div>` : ''}
+      ${b.warn ? `<div class="warn">${b.warn}</div>` : ''}
+    </div>`;
+}
+
+function choose(key, v, s){
+  const st = state[key];
+  st.chosen = v; st.open = true; st.step = 4;
+  const t = DATA[cur];
+  const card = $('#card-' + key);
+  card.querySelectorAll('.opt').forEach(o=>{
+    o.disabled = true;
+    const val = +o.dataset.v;
+    if (val === s.ans) o.classList.add('right');
+    if (val === v && v !== s.ans) o.classList.add('wrong');
+  });
+  const vd = $('#v-' + key);
+  vd.classList.add('show');
+  vd.innerHTML = (v === s.ans
+      ? `<span class="tag ${CLS[s.ans]}">${LABEL[s.ans]}</span> Верно! Ниже — полное рассуждение.`
+      : `<span class="tag ${CLS[s.ans]}">${LABEL[s.ans]}</span> Правильный ответ — ${s.ans}. Смотри, где ошибка в рассуждении.`);
+  openWalk(key, true);
+  focusQuote(s);
+  updateScore();
+}
+
+function openWalk(key, all){
+  const st = state[key];
+  st.open = true;
+  const card = $('#card-' + key);
+  card.classList.add('active');
+  const w = $('#w-' + key);
+  w.classList.add('show');
+  const acts = card.querySelector('.acts');
+  if (acts) acts.style.display = 'none';
+  st.step = all ? 4 : Math.max(1, st.step);
+  paintSteps(key);
+}
+
+function closeWalk(key){
+  state[key].open = false;
+  const card = $('#card-' + key);
+  card.classList.remove('active');
+  $('#w-' + key).classList.remove('show');
+  const acts2 = card.querySelector('.acts');
+  if (acts2) acts2.style.display = '';
+  clearQuote();
+}
+
+function nextStep(key, s){
+  const st = state[key];
+  if (!st.open) openWalk(key, false);
+  st.step = Math.min(4, st.step + 1);
+  paintSteps(key);
+  if (st.step >= 3) focusQuote(s);
+}
+
+function paintSteps(key){
+  const st = state[key];
+  const w = $('#w-' + key);
+  w.querySelectorAll('.wstep').forEach(el=>{
+    el.classList.toggle('show', +el.dataset.step < st.step);
+  });
+  const btn = w.querySelector('[data-act="next"]');
+  btn.disabled = st.step >= 4;
+  btn.textContent = st.step >= 4 ? 'Разбор показан' : 'Дальше →';
+  $('#c-' + key).textContent = `шаг ${Math.min(st.step,4)} из 4`;
+}
+
+function focusQuote(s){
+  clearQuote();
+  const box = textEl;
+  if (!s.q) return;
+  const spans = s.q.map(q => box.querySelector(`.q[data-q="${q}"]`)).filter(Boolean);
+  box.querySelectorAll('.q').forEach(el=>{
+    if (spans.includes(el)) el.classList.add('lit'); else el.classList.add('dim');
+  });
+  if (spans[0]){
+    const box = textEl;
+    if (box.scrollHeight > box.clientHeight + 4){        // панель текста скроллится сама
+      const b = box.getBoundingClientRect(), r = spans[0].getBoundingClientRect();
+      box.scrollTo({top: box.scrollTop + (r.top - b.top) - box.clientHeight/2 + r.height/2,
+                    behavior:'smooth'});
+    } else {                                             // мобильная вёрстка
+      spans[0].scrollIntoView({block:'nearest', behavior:'smooth'});
+    }
+  }
+}
+
+function clearQuote(){
+  textEl.querySelectorAll('.q').forEach(el=> el.classList.remove('lit','dim'));
+}
+
+function refreshStmtView(){
+  const t = DATA[cur];
+  t.statements.forEach(s=>{
+    const key = t.id + '-' + s.n;
+    const st = state[key];
+    const vd = $('#v-' + key);
+    if (st.chosen){
+      const card = $('#card-' + key);
+      card.querySelectorAll('.opt').forEach(o=>{
+        o.disabled = true;
+        if (+o.dataset.v === s.ans) o.classList.add('right');
+        if (+o.dataset.v === st.chosen && st.chosen !== s.ans) o.classList.add('wrong');
+      });
+      vd.classList.add('show');
+      vd.innerHTML = (st.chosen === s.ans
+        ? `<span class="tag ${CLS[s.ans]}">${LABEL[s.ans]}</span> Верно!`
+        : `<span class="tag ${CLS[s.ans]}">${LABEL[s.ans]}</span> Правильный ответ — ${s.ans}.`);
+    }
+    paintSteps(key);
+  });
+  updateScore();
+}
+
+function updateScore(){
+  const t = DATA[cur];
+  let a = 0, c = 0;
+  t.statements.forEach(s=>{
+    const st = state[t.id + '-' + s.n];
+    if (st.chosen){ a++; if (st.chosen === s.ans) c++; }
+  });
+  $('#answered').textContent = a;
+  $('#total').textContent = t.statements.length;
+  $('#correct').textContent = c;
+  $('#barfill').style.width = (c / t.statements.length * 100) + '%';
+}
+
+function renderAll(){
+  renderTabs(); renderText(); renderStmts(); clearQuote();
+}
+
+$('#btnAll').onclick = ()=>{
+  const t = DATA[cur];
+  t.statements.forEach(s=>{
+    const key = t.id + '-' + s.n;
+    choose(key, s.ans, s);
+  });
+};
+$('#btnReset').onclick = ()=>{
+  DATA.forEach(t=> t.statements.forEach(s=> state[t.id + '-' + s.n] = {chosen:null, step:0, open:false}));
+  renderAll();
+};
+
+renderAll();
+
+/* ---------- печать: все тексты, все разборы ---------- */
+function buildPrint(){
+  const wrap = document.getElementById('printall');
+  wrap.innerHTML = DATA.map((t, ti) => {
+    const paras = t.paras.map((p, i) =>
+      `<p class="para" style="margin:0 0 6px"><span class="sn">${i+1}</span>${p.replace(/class="q"/g, 'class="q printq"').replace(/data-q="[^"]*"/g, '')}</p>`).join('');
+    const stmts = t.statements.map(s => `
+      <div class="pstmt">
+        <b>${s.n}.</b> ${s.stmt}
+        <div class="pans" style="color:${s.ans===1?'#2e7d32':s.ans===2?'#c62828':'#a5650a'}">
+          Ответ: ${s.ans} — ${LABEL[s.ans]}</div>
+        <div style="font-size:9pt;color:#333;margin-top:2px">
+          1) ${s.anchor} → 2) ${s.search} → 3) ${s.compare}
+          <i>«${s.cite}»</i> → 4) ${s.result} <span style="color:#7a5a20">⚠ ${s.trap}</span>
+        </div>
+      </div>`).join('');
+    return `<div class="pblk" ${ti===0?'style="break-before:auto"':''}>
+      <h3>Текст ${ti+1}. ${t.title}</h3><div class="pru">${t.ru}</div>
+      <div class="ptext">${paras}</div>
+      <h3 style="margin-top:10px">Разбор утверждений</h3>${stmts}
+    </div>`;
+  }).join('');
+}
+buildPrint();                       // собираем сразу: Chromium не всегда шлёт beforeprint
+window.addEventListener('beforeprint', buildPrint);
+if (window.matchMedia) {
+  const mq = window.matchMedia('print');
+  const onChange = e => { if (e.matches) buildPrint(); };
+  if (mq.addEventListener) mq.addEventListener('change', onChange);
+}
+</script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a708ae15b8138471',t:'MTc5ODM3ODIyOA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a708ae15b8138471',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
